@@ -1,0 +1,6 @@
+python-docx 
+rich
+pandas
+openpyxl
+bs4
+markdown
