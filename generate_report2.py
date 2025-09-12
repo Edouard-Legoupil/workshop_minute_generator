@@ -43,6 +43,20 @@ except ModuleNotFoundError as e:
 # Constants
 ###############################################################################
 MODEL = "phi3:mini-128k"
+# MODEL = "phi3:latest" 
+
+# Meta
+#MODEL = "llama3.1:latest"
+
+# Google
+# MODEL = "gemma3:4b"
+
+# Mistral
+# MODEL = "mistral"
+
+# Deepseek
+# MODEL = "deepseek-r1:8b"
+
 WORD_LIMITS = {
     "250-word": 250,
     "250-300 words": 300,
@@ -58,6 +72,7 @@ WORD_LIMITS = {
 MAX_CONTEXT_LENGTH = 100000  # Increased for better context
 MAX_FRAMEWORK_SNIPPET = 5000  # Increased framework context
 CONTEXT_OVERLAP = 2000  # Overlap between context chunks
+TIMEOUT = 1500 # time out for ollama call
 
 # Set later from CLI
 INPUT_DIR:   Path
@@ -364,7 +379,7 @@ def load_docx(path: Path) -> str:
         log.error(f"Failed to load DOCX {path}: {e}")
         raise
 
-def ollama_generate(prompt: str, prompt_name: str = "unknown", model: str = MODEL, timeout: int = 180) -> str:
+def ollama_generate(prompt: str, prompt_name: str = "unknown", model: str = MODEL, timeout: int = TIMEOUT) -> str:
     """Enhanced generation with better error handling and logging."""
     cmd = ["ollama", "run", model, prompt]
     log.debug(f"Running ollama with prompt length: {len(prompt)} chars")
