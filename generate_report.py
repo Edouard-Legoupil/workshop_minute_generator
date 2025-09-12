@@ -35,8 +35,28 @@ except ModuleNotFoundError as e:
 
 ###############################################################################
 # Constants
-###############################################################################
-MODEL = "phi3:mini-128k"
+############################################################################### Microsoft
+# MODEL = "phi3:latest"
+# MODEL = "phi3:mini-128k"
+
+# Meta
+MODEL = "llama3.1:latest"
+
+# Google
+# MODEL = "gemma3:4b"
+
+# Mistral
+# MODEL = "mistral"
+
+# Deepseek
+# MODEL = "deepseek-r1:8b"
+
+# Context limits for better grounding
+MAX_CONTEXT_LENGTH = 50000  # Increased for better context
+MAX_FRAMEWORK_SNIPPET = 3000  # Increased framework context
+CONTEXT_OVERLAP = 800  # Overlap between context chunks
+TIMEOUT = 1500 # time out for ollama call
+
 WORD_LIMITS = {
     "250-word": 250,
     "250-300 words": 300,
@@ -48,10 +68,6 @@ WORD_LIMITS = {
     "default": 200,
 }
 
-# Context limits for better grounding
-MAX_CONTEXT_LENGTH = 100000  # Increased for better context
-MAX_FRAMEWORK_SNIPPET = 5000  # Increased framework context
-CONTEXT_OVERLAP = 2000  # Overlap between context chunks
 
 # Set later from CLI
 INPUT_DIR:   Path
@@ -78,6 +94,8 @@ When generating responses, you must:
 3. Reference concrete initiatives, programs, or policy changes mentioned
 4. Avoid generic statements - focus on country-specific information
 5. Maintain consistency with the PROSPECTS framework and pillars
+
+IMPORTANT - Format all the response as markkdown content
 """
 
 # Enhanced logging setup
@@ -271,6 +289,7 @@ def build_enhanced_prompt(
         "Use specific examples, data, and references from the materials.",
         f"Focus on {COUNTRY}-specific information and avoid generic statements.",
         "Ensure consistency with PROSPECTS framework and theory of change.",
+        "Format response as Markdown",
         "",
         "Generate your response now:"
     ])
@@ -333,7 +352,7 @@ def load_docx(path: Path) -> str:
         log.error(f"Failed to load DOCX {path}: {e}")
         raise
 
-def ollama_generate(prompt: str, prompt_name: str = "unknown", model: str = MODEL, timeout: int = 180) -> str:
+def ollama_generate(prompt: str, prompt_name: str = "unknown", model: str = MODEL, timeout: int = TIMEOUT) -> str:
     """Enhanced generation with better error handling and logging."""
     cmd = ["ollama", "run", model, prompt]
     log.debug(f"Running ollama with prompt length: {len(prompt)} chars")
@@ -444,21 +463,25 @@ def add_heading(doc: Document, text: str, level: int = 1) -> None:
     for run in heading.runs:
         if level == 0:
             # Document title
+            run.font.name = 'Arial'
             run.font.size = Pt(20)
             run.font.bold = True
             heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
         elif level == 1:
             # Main headings
+            run.font.name = 'Arial'
             run.font.size = Pt(16)
             run.font.bold = True
             run.font.color.rgb = RGBColor(0, 51, 102)  # Dark blue
         elif level == 2:
             # Subheadings
+            run.font.name = 'Arial'
             run.font.size = Pt(14)
             run.font.bold = True
             run.font.color.rgb = RGBColor(0, 86, 173)  # Medium blue
         elif level == 3:
             # Minor headings
+            run.font.name = 'Arial'
             run.font.size = Pt(12)
             run.font.bold = True
             run.font.color.rgb = RGBColor(0, 102, 204)  # Light blue
@@ -478,39 +501,30 @@ def add_heading(doc: Document, text: str, level: int = 1) -> None:
         heading.paragraph_format.space_after = Pt(6)
 
 def create_table_of_contents(doc: Document) -> None:
-    """
-    Create a table of contents in the document.
-    Note: This creates a placeholder that Word can update.
-    """
+    """Add a table of contents to the document."""
     # Add TOC heading
-    toc_heading = doc.add_heading("Table of Contents", level=1)
+    toc_heading = doc.add_heading('Table of Contents', level=1)
+    toc_heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
     
-    # Add TOC field
+    # Add the TOC field
     paragraph = doc.add_paragraph()
-    run = paragraph.add_run()
-    fld_char = OxmlElement('w:fldChar')
-    fld_char.set(qn('w:fldCharType'), 'begin')
+    run = paragraph.runs[0] if paragraph.runs else paragraph.add_run()
     
-    instr_text = OxmlElement('w:instrText')
-    instr_text.set(qn('xml:space'), 'preserve')
-    instr_text.text = 'TOC \\o "1-3" \\h \\z \\u'  # TOC for headings 1-3
+    # Create the TOC field
+    fldChar1 = OxmlElement('w:fldChar')
+    fldChar1.set(qn('w:fldCharType'), 'begin')
+    run._r.append(fldChar1)
     
-    fld_char2 = OxmlElement('w:fldChar')
-    fld_char2.set(qn('w:fldCharType'), 'end')
+    instrText = OxmlElement('w:instrText')
+    instrText.set(qn('xml:space'), 'preserve')
+    instrText.text = 'TOC \\o "1-3" \\h \\z \\u'
+    run._r.append(instrText)
     
-    run._r.append(fld_char)
-    run._r.append(instr_text)
-    run._r.append(fld_char2)
+    fldChar2 = OxmlElement('w:fldChar')
+    fldChar2.set(qn('w:fldCharType'), 'end')
+    run._r.append(fldChar2)
     
-    # Add instruction paragraph
-   # instruction = doc.add_paragraph()
-   # instruction.alignment = WD_ALIGN_PARAGRAPH.CENTER
-   # instruction_run = instruction.add_run("To update this table of contents, right-click and select 'Update Field'")
-   # instruction_run.font.italic = True
-   # instruction_run.font.size = Pt(10)
-   # instruction_run.font.color.rgb = RGBColor(128, 128, 128)  # Gray - using RGBColor object
-    
-    # Add page break after TOC
+    # Add a page break after TOC
     doc.add_page_break()
 
 def add_page_numbers(doc):
@@ -541,6 +555,43 @@ def add_page_numbers(doc):
         run._r.append(fld_char2)
 
 
+def add_justified_paragraph(doc: Document, text: str) -> None:
+    """Add a paragraph with justified text."""
+    paragraph = doc.add_paragraph(text)
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    
+    # Set consistent font and spacing
+    for run in paragraph.runs:
+        run.font.name = 'Arial'
+        run.font.size = Pt(11)
+    
+    # Add some spacing after paragraphs
+    paragraph.paragraph_format.space_after = Pt(6)
+    paragraph.paragraph_format.line_spacing = 1.15
+
+def setup_document_styles(doc: Document) -> None:
+    """Set up consistent document styles."""
+    # Get the document styles
+    styles = doc.styles
+    
+    # Configure normal style
+    normal_style = styles['Normal']
+    normal_font = normal_style.font
+    normal_font.name = 'Arial'
+    normal_font.size = Pt(11)
+    
+    # Configure paragraph format for normal style
+    normal_paragraph_format = normal_style.paragraph_format
+    normal_paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    normal_paragraph_format.space_after = Pt(6)
+    normal_paragraph_format.line_spacing = 1.15
+    
+    # Set up document margins
+    for section in doc.sections:
+        section.top_margin = Inches(1)
+        section.bottom_margin = Inches(1)
+        section.left_margin = Inches(1)
+        section.right_margin = Inches(1)
 
 
 def convert_markdown_to_docx(doc, markdown_text):
@@ -606,14 +657,10 @@ def build_document(framework: dict, sources: Dict[str, str], loaded_pillars: Lis
     doc.core_properties.title = f"PROSPECTS MEL Session Outcome Document {COUNTRY}"
     doc.core_properties.author = "PROSPECTS MEL Report Generator"
     doc.core_properties.comments = f"Generated on {datetime.now().isoformat()} using enhanced grounding"
-    
-    # Set up page margins
-    sections = doc.sections
-    for section in sections:
-        section.top_margin = Inches(1)
-        section.bottom_margin = Inches(1)
-        section.left_margin = Inches(1)
-        section.right_margin = Inches(1)
+
+    # Set up document styles and formatting
+    setup_document_styles(doc)
+
 
     #add_heading(doc, f"PROSPECTS MEL Session Outcome Document – {COUNTRY}", level=0)
     # Add title page
@@ -628,7 +675,7 @@ def build_document(framework: dict, sources: Dict[str, str], loaded_pillars: Lis
     metadata_para.add_run(f"Generated with AI: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}").italic = True
     metadata_para.add_run(f" | Language Model: {MODEL}").italic = True
     metadata_para.add_run(f" | Referenced Pillars: {', '.join(loaded_pillars)}").italic = True
-
+    metadata_para.add_run('DISCLAIMER: This document contains material generated by artificial intelligence technology. While efforts have been made to ensure accuracy, please be aware that AI-generated content may not always fully represent the intent or expertise of human-authored material and may contain errors or inaccuracies. An AI model might generate content that sounds plausible but that is either factually incorrect or unrelated to the given context. These unexpected outcomes, also called AI hallucinations, can stem from biases, under-performing information retrieval, lack of real-world understanding, or limitations in training data.').italic = True
     # Add table of contents
     create_table_of_contents(doc)
     
@@ -649,8 +696,9 @@ def build_document(framework: dict, sources: Dict[str, str], loaded_pillars: Lis
     add_page_numbers(doc)
 
     # ---------- Introduction ----------
-    log.info("Generating introduction sections...")
-    
+    log.info("Generating introduction sections...")    
+    add_heading(doc, "Introduction: Scene Setter", level=1)
+
     add_sec("Deliverable per Outcomes",
             "Using the transcript, generate a 250-word summary of what has PROSPECTS delivery against the three Theory of Change (ToC) outcomes: 1) access to and fulfilment of rights, 2) access to basic services, and 3) access to socio-economic opportunities.",
             "scene", additional_ctx_key="data")
@@ -686,39 +734,39 @@ def build_document(framework: dict, sources: Dict[str, str], loaded_pillars: Lis
         
         # Enhanced pillar sections with better context grounding
         add_sec(f"Progress and Impact Overview Since Last MEL Session",
-                f"Generate a concise executive summary (250-300 words) of the most significant successes and results achieved by the PROSPECTS partnership under {pillar}. Highlight tangible outcomes and any shifts at the national or local policy level.",
+                f"Generate a concise executive summary (250-300 words) of the most significant successes and results achieved by the PROSPECTS partnership under {pillar}. Highlight tangible outcomes and any shifts at the national or local policy level. Structure the summary to first list key achievements and then detail the policy-level impact separately.",
                 key, pillar, "data")
         
         add_sec(f"Analysis of Impact on Rights, Services, and Opportunities",
-                f"Analyse (200-250 words) how the reported results have specifically supported three Theory of Change (ToC) outcomes related to {pillar}.",
+                f"Analyse (200-250 words) how the reported results have specifically supported three Theory of Change (ToC) outcomes related to {pillar}. Integrate relevant cross-cutting issues (meaningful youth participation, meaningful refugee/IDP/HC/returnee participation, gender equality, disability inclusion, climate change adaptation, mental health and psychosocial Support (MHPSS), localization). Furthermore, examine the dynamics between parallel systems (e.g., humanitarian vs. national systems), take into account related qualitative and GCR indicators  of the Results Framework PROSPECTS Phase 2 and assess the extent to which the interventions promoted greater inclusion of target populations into national systems and communities.",
                 key, pillar, "scene")
         
         add_sec(f"Evidence of Change in Lives of Forcibly Displaced Persons and Refugees",
-                f"Synthesize (200-250 words) the available evidence demonstrating tangible change in the lives of forcibly displaced persons (FDPs) and refugees under {pillar}.",
+                f"Synthesize (200-250 words) the available evidence demonstrating tangible change in the lives of forcibly displaced persons (FDPs) and refugees under {pillar}. Structure the analysis around three ToC intermediate impacts: 1) Self-reliance (e.g., increased income, business ownership, reduced aid dependency), 2) Inclusion (e.g., social cohesion, access to national services, legal status), and 3) Resilience (e.g., ability to cope with shocks, diversified livelihoods). Critically assess and explicitly state the extent to which these changes can be attributed to the PROSPECTS partnership's contribution, acknowledging other possible factors.",
                 key, pillar, "data")
         
         add_sec(f"Partnership Opportunities and Challenges",
-                "Identify and list the most significant new opportunities and challenges the PROSPECTS partnership faced in the last year under this pillar.",
+                f"Identify and list the most significant new opportunities and challenges the PROSPECTS partnership faced in the last year under the {pillar}. (e.g., new funding, strategic alliances, favorable policy windows). In a separate but equally detailed list, outline the most difficult and persistent challenges the partnership has faced or must still tackle (e.g., coordination hurdles, funding gaps, political barriers, operational constraints). Present these as two distinct lists for clarity and within 100-150 words.",
                 key, pillar, "all")
         
         add_sec(f"Sustainability and Future Impact of Interventions",
-                f"Evaluate the sustainability of the current interventions under {pillar}. Provide a reasoned analysis of the likelihood of continuation.",
+                f"Evaluate the sustainability of the current interventions under {pillar}. Provide a reasoned analysis of the likelihood that these initiatives will be: 1) Continued by existing partners beyond the project cycle, 2) Built upon or adapted by local institutions, 3) Scaled to other regions or contexts, and/or 4) Contribute to future action outside of PROSPECTS (e.g., influencing broader donor strategies, government policies, or NGO programming). Differentiate between high-potential and low-potential interventions. Keep this within 100-150 words.",
                 key, pillar, "macp")
         
         add_sec(f"Key Lessons Learned",
-                "Distill within 150-200 words and list the most critical lessons learned over the past year under this pillar.",
+                f"Distill within 150-200 words and list the most critical lessons learned over the past year under {pillar}. Categorize them clearly into: 1. Programmatic Lessons: Related to project design, implementation, and M&E. 2.Technical Lessons: Related to specific sectoral expertise (e.g., education, livelihoods, protection). 3. Institutional Lessons: Related to internal partner capacities, processes, and governance. Frame these lessons as actionable insights to be shared with all PROSPECTS partners and the Ministry of Foreign Affairs (MFA).",
                 key, pillar)
         
         add_sec(f"Collaboration and New Ways of Working (NWOW)",
-                "Summarize within 100-150 words the key takeaways regarding collaboration among the PROSPECTS partners under this pillar.",
+                f"Summarize within 100-150 words the key takeaways regarding collaboration among the PROSPECTS partners under {pillar}. Focus specifically on providing concrete examples and insights on the adoption of New Ways of Working (NWOW)—such as joint programming, shared analysis, and overcoming institutional silos. Highlight what worked well, what did not, and what is needed to strengthen collaborative advantage in the future. Take into account the qualitative indicators in Section 5. SYSTEMS CHANGE and NWOW of the Results Framework PROSPECTS Phase 2 (see DAR and RF) to assess progress on institutional capacity strengthening.",
                 key, pillar, "all")
         
         add_sec(f"Action Points and Recommendations for the Coming Year",
-                f"Based on the previous analysis, generate a clear, prioritized, and actionable list of recommendations for {pillar}.",
+                f"Based on the previous analysis (successes, challenges, lessons learned), generate a clear, prioritized, and actionable list of recommendations for the partnership to implement in the coming year for {pillar}. Each action point should be specific, assigning a clear owner (e.g., a specific partner, the steering committee) where possible, and be directly linked to the findings presented in the prior sections. Keep this within 100-150 words.",
                 key, pillar, "macp")
         
         add_sec(f"Proposed Updates to the Multi-Annual Country Plan (MACP)",
-                f"List all specific updates or changes formally proposed for the Multi-Annual Country Plan (MACP) under {pillar}.",
+                f"List all specific updates or changes formally proposed for the Multi-Annual Country Plan (MACP) under {pillar}. This should include proposed modifications to strategic objectives, logframe indicators, target populations, geographic focus, budget allocations, or partnership structures. Present each proposed change clearly and concisely, justifying it with a brief reference to the new evidence or learning that motivates it. (e.g., 'To reflect new government priorities,' 'To align with actual implementation capacity,' 'To incorporate a new strategic opportunity') Keep this within 50-100 words.",
                 key, pillar, "macp")
 
     # ---------- Synthesis ----------
@@ -726,23 +774,23 @@ def build_document(framework: dict, sources: Dict[str, str], loaded_pillars: Lis
     add_heading(doc, "Synthesis Overview Session", level=1)
     
     add_sec("Synthesis of Progress Against Theory of Change",
-            "Analyse within 350-400 words and synthesize how the collective work under the four PROSPECTS pillars has contributed to the desired outcomes outlined in the program's Theory of Change (ToC).",
+            "Analyse within 350-400 words and synthesize how the collective work under the four PROSPECTS pillars has contributed to the desired outcomes outlined in the program's Theory of Change (ToC). Identify key takeaways that demonstrate the causal pathways between activities and higher-level outcomes. Highlight where synergies between pillars created amplified impact and where gaps in the ToC may have emerged. Present this as a concise summary of strategic learning, not just a list of activities.",
             "all", additional_ctx_key="data")
     
     add_sec("Cross-Cutting Analysis of Policy Progress & Challenges",
-            "Generate within 250-300 words a cross-cutting analysis of policy engagement across all pillars.",
+            "Generate within 250-300 words a cross-cutting analysis of policy engagement across all pillars. Identify and discuss the 2-3 most significant policy advancements or 'wins' achieved, detailing which pillars were involved. Conversely, identify the 2-3 most persistent or critical policy-related challenges that hinder progress across the partnership (e.g., regulatory barriers, lack of government capacity, political resistance). Frame these takeaways as overarching insights that affect the entire PROSPECTS programme.",
             "all_macp")
     
     add_sec("Key Takeaways on Coordination and New Ways of Working",
-            "Based on the last period's operations, distil within 250-300 words the key lessons learned regarding coordination among partners and the practical application of New Ways of Working (NWOW).",
+            "Based on the last period's operations, distil within 250-300 words the key lessons learned regarding coordination among partners and the practical application of New Ways of Working (NWOW). What specific mechanisms or behaviours significantly improved collaboration and joint outcomes? What major coordination challenges persist? Provide concrete takeaways on the effectiveness of NWOW in breaking down silos and achieving collective impact, rather than parallel outputs.",
             "all")
     
     add_sec("Strategic Gaps and Opportunities for the Opportunity Fund",
-            "Identify and list within 250-300 words the most critical unmet needs (gaps) and strategic opportunities that have emerged across the partnership's work.",
+            "Identify and list within 250-300 words the most critical unmet needs (gaps) and strategic opportunities that have emerged across the partnership's work, which directly relate to achieving durable solutions. Formulate these as clear, compelling proposals for how the upcoming Opportunity Fund could be strategically deployed to address them. Each proposal should briefly explain the gap/opportunity and suggest a type of intervention (e.g., pilot a new approach, scale a proven one, fund research) to tackle it.",
             "all_data")
     
     add_sec("Agreed Updates to the Multi-Annual Country Plan",
-            "List within 50-150 words all formal updates and changes that have been agreed upon for the Multi-Annual Country Plan (MACP).",
+            "List within 50-150 words all formal updates and changes that have been agreed upon for the Multi-Annual Country Plan (MACP).Present each update clearly and concisely, specifying the exact section of the MACP being modified, including proposed modifications to strategic objectives, logframe indicators, target populations, geographic focus, budget allocations, or partnership structures. Present each proposed change clearly and concisely, justifying it with a brief reference to the new evidence or learning that motivates it(e.g., 'To reflect new government priorities,' 'To align with actual implementation capacity,' 'To incorporate a new strategic opportunity').",
             "macp")
 
     return doc

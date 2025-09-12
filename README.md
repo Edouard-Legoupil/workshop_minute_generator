@@ -5,9 +5,9 @@
 
 ## Overview
 
-The `generate_report.py` Python script use Workshop sessions transcripts to automatically generates comprehensive Monitoring, Evaluation, and Learning (MEL) Session Outcome Documents for the PROSPECTS humanitarian-development partnership program. 
+The `generate_report.py` & `generate_report2.py` Python scripts use Workshop sessions transcripts to automatically generates comprehensive Monitoring, Evaluation, and Learning (MEL) Session Outcome Documents for the PROSPECTS humanitarian-development partnership program. 
 
-The script uses offline AI-powered open source text generation (via Ollama) to analyze input documents in a confidential way and create structured, country-specific reports based on the PROSPECTS framework.
+The scripts use offline AI-powered open source text generation (via Ollama) to analyze input documents in a confidential way and create structured, country-specific reports based on the PROSPECTS framework.
 
 ## What is PROSPECTS?
 
@@ -67,6 +67,7 @@ For each country, create an input folder named `input_<COUNTRY>` containing:
 - `transcript_Scene_Setter_<COUNTRY>.docx` - Context setting document
 - `MACP_2024_2027_<COUNTRY>.docx` - Multi-Annual Country Plan
 - `Data Analysis Report_<COUNTRY>.docx` - Data analysis report
+- `Budget_Portfolio_PolicyMatrix_Risk_{COUNTRY}.xlsx` - List of Project Portfolio and policy Matric
 
 ### Optional Pillar Files:
 - `transcript_Pillar_1_<COUNTRY>.docx` - Education and Learning pillar
@@ -84,14 +85,16 @@ project_folder/
 ├── input_Jordan/
 │   ├── transcript_Scene_Setter_Jordan.docx
 │   ├── MACP_2024_2027_Jordan.docx
-│   ├── Data Analysis Report_Jordan.docx
+│   ├── Budget_Portfolio_PolicyMatrix_Risk_Jordan.xlsx
+│   └── Data Analysis Report_Jordan.docx
 └── input_Lebanon/
     ├── transcript_Scene_Setter_Lebanon.docx
     ├── MACP_2024_2027_Lebanon.docx
     ├── Data Analysis Report_Lebanon.docx
+│   ├── Budget_Portfolio_PolicyMatrix_Risk_Lebanon.xlsx
     ├── transcript_Pillar_1_Lebanon.docx
-│   ├── transcript_Pillar_2_Lebanon.docx
-│   └── transcript_Pillar_4_Jordan.docx
+    ├── transcript_Pillar_2_Lebanon.docx
+    └── transcript_Pillar_4_Jordan.docx
 ```
 
 ## Usage
@@ -99,13 +102,13 @@ project_folder/
 Run the script with the country name as an argument:
 
 ```bash
-uv run python3  generate_report.py <COUNTRY>
+uv run python3  generate_report2.py <COUNTRY>
 ```
 
 ### Examples:
 ```bash
-uv run python3  generate_report.py Lebanon
-uv run python3  generate_report.py Jordan
+uv run python3  generate_report2.py Lebanon
+uv run python3  generate_report2.py Jordan
 ```
 
 ## Output
